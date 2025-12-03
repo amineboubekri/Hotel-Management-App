@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read/write their own user profile.
+    match /users/{userId} {
+      allow read, update: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
+    }
+
+    // Reservations: users can read their own reservations; admins can read all (role field on user).
+    match /reservations/{reservationId} {
+      allow read, write: if false; // tightened; to be expanded per app needs.
+    }
+
+    // Payments collection.
+    match /payments/{paymentId} {
+      // Allow read for owner of the payment.
+      allow get, list: if request.auth != null && request.auth.uid == resource.data.userId;
+
+      // Prevent client-side creation; Cloud Functions with admin SDK bypass these rules.
+      allow create: if false;
+
+      // Allow limited update from the owner to mark status and method after client-side confirmation.
+      allow update: if request.auth != null
+        && request.auth.uid == resource.data.userId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.currency == resource.data.currency
+        && request.resource.data.relatedReservationId == resource.data.relatedReservationId
+        && request.resource.data.restaurantOrderId == resource.data.restaurantOrderId;
+    }
+  }
+}
+
+
